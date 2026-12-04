@@ -9,3 +9,6 @@ __pycache__/
 .ruff_cache/
 /data
 .DS_Store
+
+# D3: saved models (the trial input and output files are under /data)
+models/

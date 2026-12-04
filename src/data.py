@@ -4,6 +4,9 @@ data.py — Read the three movie files, apply the team's D1 repairs, join them, 
 Complete add_label with the team's D1 target expression. Add any D1 repairs to apply_repairs.
 The other functions are complete.
 """
+from datetime import datetime, timezone
+
+import pandas as pd
 import pyspark.sql.functions as F
 
 import config
@@ -91,3 +94,53 @@ def split(df):
     """
 
     return df.filter(F.col("Timestamp") < config.CUTOFF), df.filter(F.col("Timestamp") >= config.CUTOFF)
+
+
+def split_validation(train_full_raw_df):
+    """
+    Purpose: Split the D2 training ratings at 2000-11-01 00:00 UTC into training and validation ratings (D3).
+             Split the raw ratings before building features, so the validation features are fitted on training only.
+    In: train_full_raw_df (DataFrame) the training ratings from split
+    Out: tuple of (train_raw_df, validation_raw_df)
+    """
+
+    return (train_full_raw_df.filter(F.col("Timestamp") < config.VALIDATION_START),
+            train_full_raw_df.filter(F.col("Timestamp") >= config.VALIDATION_START))
+
+
+def split_checks(datasets):
+    """
+    Purpose: Size, time range, and cold-start rows of each dataset, and a check that the sets follow each other in
+             time: training ends before validation starts, and the full training set ends before the test set starts.
+    In: datasets (dict) name to built DataFrame with Timestamp, user_new, and movie_new, for train, validation,
+        train_full, and test
+    Out: pandas DataFrame with dataset, rows, min_timestamp, max_timestamp (UTC), user_new_rows, movie_new_rows.
+         Raises ValueError when the time order fails.
+    """
+
+    rows, bounds = [], {}
+    for name, df in datasets.items():
+        r = df.agg(F.count("*").alias("rows"), F.min("Timestamp").alias("lo"), F.max("Timestamp").alias("hi"),
+                   F.sum("user_new").alias("user_new_rows"), F.sum("movie_new").alias("movie_new_rows")).first()
+        bounds[name] = (r["lo"], r["hi"])
+        rows.append({"dataset": name, "rows": r["rows"],
+                     "min_timestamp": datetime_utc(r["lo"]), "max_timestamp": datetime_utc(r["hi"]),
+                     "user_new_rows": r["user_new_rows"], "movie_new_rows": r["movie_new_rows"]})
+
+    in_order = (bounds["train"][1] < config.VALIDATION_START <= bounds["validation"][0]
+                and bounds["train_full"][1] < config.CUTOFF <= bounds["test"][0])
+    print(f"Check, sets in time order: {in_order}")
+    if not in_order:
+        raise ValueError("The training set must end before validation, and the full training set before the test set.")
+
+    return pd.DataFrame(rows)
+
+
+def datetime_utc(seconds):
+    """
+    Purpose: Format UTC epoch seconds as text.
+    In: seconds (int)
+    Out: str, for example 2000-11-01 00:00:00
+    """
+
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
