@@ -64,7 +64,8 @@ def main():
     print(f"Thresholds: {thresholds}")
 
     # 4. calibration by history count on validation
-    interpret.calibration_plot(scored, config.FIGURES / "calibration_by_history.png")
+    calibration = interpret.calibration_plot(scored, config.FIGURES / "calibration_by_history.png")
+    print(calibration.to_string(index=False))
 
     # every choice is now fixed on validation; record it before any test metric is computed
     models.write_selection(selected, thresholds, features.vector_inputs(fitted_full["genres"]),

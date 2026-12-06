@@ -8,25 +8,36 @@ The project predicts whether a user will give a movie a high rating (4 or 5 star
 otherwise `0`. Each rating row is one observed rating by one user for one movie. A user-movie pair missing from the
 ratings data means there is no recorded rating; it is not a low rating.
 
-- **Deliverable 1 (D1)** inspected and validated the data, defined the target, explored predictors, and planned D2. It
-  does not train a model.
-- **Deliverable 2 (D2)** builds the training and test modeling datasets (history features, fallback values, encoded
-  feature vector) and measures two baselines: the training majority class and the rule `movie_avg >= threshold`.
-  Results and explanations are in [`reports/D2.md`](reports/D2.md).
+- **Deliverable 1 (D1)** inspected and validated the data, defined the target, explored predictors, and planned D2.
+- **Deliverable 2 (D2)** built the modeling datasets (history features, fallback values, encoded feature vector) and
+  measured two baselines. Results are in [`reports/D2.md`](reports/D2.md).
+- **Deliverable 3 (D3)** trains and tunes a logistic regression and a tree-based model, chooses thresholds from costs,
+  compares both models with the D2 baselines on the test set, and trains the final model on all ratings for production
+  scoring. Results are in [`reports/D3.md`](reports/D3.md).
 
-Training rows are ratings before the fixed cutoff 2000-12-01 00:00 UTC (791,270 rows); test rows are ratings from the
-cutoff to 2000-12-31 (113,487 rows).
+| Set | Ratings | Rows | Used for |
+| :--- | :--- | ---: | :--- |
+| Training | before 2000-11-01 | 500,477 | training the candidate models |
+| Validation | 2000-11-01 to 2000-11-30 | 290,793 | choosing hyperparameters, model type, and thresholds |
+| Test | 2000-12-01 to 2000-12-31 | 113,487 | final comparison with the baselines, used once |
+| Production | from 2001-01-01 | held back | the instructor's run of `score_production.py` |
 
 ## Repository Contents
 
-- `src/` - the D2 pipeline:
-  - `config.py` - paths, the fixed cutoff, the seed, and the Spark session
+- `src/` - the pipeline:
+  - `config.py` - every path, date, seed, hyperparameter grid, cost, and the Spark session
   - `data.py` - reads, repairs, and joins the three files, adds the label, and splits by time
   - `features.py` - history features, fallback values, genre and gender columns, encoding, and the feature vector
-  - `evaluate.py` - rule threshold choice and the baseline accuracy breakdown
-  - `check_history.py`, `build_dataset.py`, `baseline.py` - the three pipeline scripts
+  - `models.py` - candidate models, validation AUC-ROC, and selection
+  - `metrics.py` - confusion counts, metrics, cost, threshold sweep, and the test comparison
+  - `interpret.py` - feature effects and the calibration plot
+  - `train_models.py`, `train_final.py`, `score_production.py` - the D3 pipeline scripts
+  - `check_history.py` - history checks (D2, also part of the D3 pipeline)
+  - `build_dataset.py`, `baseline.py`, `evaluate.py` - D2 dataset build and baselines
   - `cs570_helpers.py` - shared course helpers
-- `reports/` - `D2.md` and the five CSV files written by the scripts (committed exactly as written)
+- `reports/` - `D2.md`, `D3.md`, and the report files written by the scripts (committed exactly as written)
+- `figures/` - figures written by the scripts
+- `environment_versions.txt` - the versions used to produce the committed reports
 - `notebook/D1_deliverables.ipynb` - D1 data checks, exploratory analysis, and the plan for D2
 - `CS570_L06_Lab.ipynb` - supporting Spark lab notebook
 
@@ -38,26 +49,15 @@ The three course-provided development files are **not** stored in Git. Copy them
 - `users_dev.dat`
 - `movies_dev.dat` (Latin-1 encoded; `data.py` reads it as `ISO-8859-1`)
 
-The files are headerless and use `::` as the field separator. `data/` is listed in `.gitignore`, and
-`git ls-files data/` must print nothing. Ratings from 2001-01-01 onward are held back by the instructor and are not used.
-Retain the course data's attribution and follow course rules when redistributing it.
-
-## Requirements
-
-The D2 pipeline was verified with:
-
-- Python 3.14.0
-- Java 17
-- PySpark 4.2.0
-- pandas 3.0.3
-- NumPy and Matplotlib (used by `cs570_helpers.py`)
-
-Java must be installed and available to Spark. On Windows, set `JAVA_HOME` if Java is not already discoverable.
-PySpark may print a warning that pandas 3 is not fully supported; the pipeline runs and its outputs are unaffected.
+The files are headerless and use `::` as the field separator. Ratings from 2001-01-01 onward are held back by the
+instructor and are not used. `data/` (including the trial input and output) and `models/` (the saved final model) are
+listed in `.gitignore`; `git ls-files data/ models/` must print nothing.
 
 ## Setup
 
-From the repository root, create and activate a virtual environment and install the dependencies.
+The exact versions are in [`environment_versions.txt`](environment_versions.txt): Python 3.14, Java 17, PySpark 4.2.0,
+pandas, NumPy, and Matplotlib. Java must be installed and available to Spark; on Windows, set `JAVA_HOME` if Java is
+not already discoverable. Spark uses 4 GB of driver memory.
 
 macOS / Linux:
 
@@ -65,7 +65,7 @@ macOS / Linux:
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install pyspark==4.2.0 pandas numpy matplotlib jupyter ipykernel
+python -m pip install pyspark==4.2.0 pandas==3.0.3 numpy==2.3.5 matplotlib==3.11.1
 ```
 
 Windows (PowerShell):
@@ -74,26 +74,40 @@ Windows (PowerShell):
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install pyspark==4.2.0 pandas numpy matplotlib jupyter ipykernel
+python -m pip install pyspark==4.2.0 pandas==3.0.3 numpy==2.3.5 matplotlib==3.11.1
 ```
 
-## Running the Pipeline
+PySpark may print a warning that pandas 3 is not fully supported; the pipeline runs and its outputs are unaffected.
 
-Run the three scripts from the repository root, in this order:
+## Running the D3 Pipeline
+
+With the environment active, run these commands from the repository root, in this order:
 
 ```bash
 python src/check_history.py
-python src/build_dataset.py
-python src/baseline.py
+python src/train_models.py
+python src/train_final.py
+python src/score_production.py --input data/movie/trial_input.csv --output data/movie/trial_predictions.csv
 ```
 
-| Script | Checks / prints | Writes to `reports/` |
+| Script | What it does | Writes |
 | :--- | :--- | :--- |
-| `check_history.py` | History uses only strictly earlier training ratings; test history is independent of test outcomes | `history_check.csv` |
-| `build_dataset.py` | Row counts, `Check, rows unchanged: True`, `Check, no nulls in the vector inputs: True` | `dataset_summary.csv`, `dataset_sample.csv`, `vector_positions.csv` |
-| `baseline.py` | Majority class and chosen rule threshold | `baseline_accuracy.csv` |
+| `check_history.py` | Checks that histories use only strictly earlier training ratings and that scoring histories ignore outcomes | `reports/history_check.csv` |
+| `train_models.py` | Splits by time, trains every candidate, selects models and thresholds on validation, then compares with the baselines on the test set | `reports/split_checks.csv`, `validation_results.csv`, `threshold_results.csv`, `selection.json`, `test_metrics.csv`, `feature_effects.csv`; `figures/calibration_by_history.png` |
+| `train_final.py` | Retrains the selected model on all ratings through 2000-12-31 and saves it | `models/movie/final/`, `data/movie/trial_input.csv` (10 rows) |
+| `score_production.py` | Loads the saved model and predicts each input rating; fits nothing and needs no rating; checks its output | the `--output` CSV: `UserID,MovieID,Timestamp,p_high,prediction` |
 
-All three scripts must finish without errors, and both history checks must pass.
+`score_production.py` accepts any input CSV with header `UserID,MovieID,Timestamp` and absolute or relative
+`--input` and `--output` paths. It creates the output folder if needed and overwrites an existing file.
+
+## D2 Scripts
+
+The D2 dataset build and baselines can still be rerun:
+
+```bash
+python src/build_dataset.py   # reports/dataset_summary.csv, dataset_sample.csv, vector_positions.csv
+python src/baseline.py        # reports/baseline_accuracy.csv
+```
 
 A notebook in `notebook/` can import the pipeline modules with:
 
@@ -105,5 +119,5 @@ sys.path.insert(0, str(Path.cwd().parent / "src"))
 
 ## Workflow
 
-Work is done on feature branches and enters `main` only through pull requests approved by a teammate. Only `main` is
-graded.
+Work is tracked in GitHub issues, done on feature branches, and enters `main` only through pull requests approved by a
+teammate. The submitted version is the commit on `main` tagged `d3-final`.
