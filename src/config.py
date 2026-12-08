@@ -43,7 +43,8 @@ TREE_TYPE = None
 TREE_GRID = {}
 
 # Feature interpretation
-# No settings yet. Saved figures go to FIGURES above.
+# Calibration plot: lower edges of the user_count bins; the last bin is open-ended (0, 1-19, 20-49, ..., 500+).
+CALIBRATION_BINS = [0, 1, 20, 50, 100, 200, 500]
 
 # Thresholds and costs
 # Candidate thresholds, fixed by the course: 0.10 to 0.90 in steps of 0.05 (17 values). The chosen one is the

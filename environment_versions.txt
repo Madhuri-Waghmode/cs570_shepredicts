@@ -1,0 +1,12 @@
+# Environment used to run the D3 pipeline and produce the committed reports.
+
+Python      3.14.0
+Java        OpenJDK 17.0.20 (Temurin)
+PySpark     4.2.0
+pandas      3.0.3
+NumPy       2.3.5
+Matplotlib  3.11.1
+OS          macOS 26.6.2 (arm64)
+
+# Install the Python packages into a virtual environment with:
+#   python -m pip install pyspark==4.2.0 pandas==3.0.3 numpy==2.3.5 matplotlib==3.11.1
