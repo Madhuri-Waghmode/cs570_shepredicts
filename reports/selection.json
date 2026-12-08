@@ -1,0 +1,54 @@
+{
+  "logistic": {
+    "type": "logistic",
+    "hyperparameters": {
+      "regParam": 0.1,
+      "elasticNetParam": 0.5
+    },
+    "validation_auc_roc": 0.7352,
+    "threshold": 0.6
+  },
+  "tree": {
+    "type": "gbt",
+    "hyperparameters": {
+      "maxIter": 40,
+      "maxDepth": 3,
+      "stepSize": 0.1
+    },
+    "validation_auc_roc": 0.7349,
+    "threshold": 0.6
+  },
+  "final_model": "logistic",
+  "fp_cost": 2,
+  "fn_cost": 1,
+  "seed": 42,
+  "vector_inputs": [
+    "user_count_log",
+    "user_avg",
+    "user_new",
+    "movie_count_log",
+    "movie_avg",
+    "movie_new",
+    "gender_f",
+    "g_Action",
+    "g_Adventure",
+    "g_Animation",
+    "g_Children_s",
+    "g_Comedy",
+    "g_Crime",
+    "g_Documentary",
+    "g_Drama",
+    "g_Fantasy",
+    "g_Film_Noir",
+    "g_Horror",
+    "g_Musical",
+    "g_Mystery",
+    "g_Romance",
+    "g_Sci_Fi",
+    "g_Thriller",
+    "g_War",
+    "g_Western",
+    "age_vec",
+    "occupation_vec"
+  ]
+}

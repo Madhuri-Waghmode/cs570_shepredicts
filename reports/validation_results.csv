@@ -1,0 +1,9 @@
+model,hyperparameters,auc_roc,training_seconds,nonzero_coefficients
+logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.01}",0.7329,37,53.0
+logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.01}",0.7349,27,11.0
+logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.1}",0.7313,20,53.0
+logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.1}",0.7352,14,2.0
+tree,"{""maxDepth"": 3, ""maxIter"": 20, ""stepSize"": 0.1}",0.7335,175,
+tree,"{""maxDepth"": 5, ""maxIter"": 20, ""stepSize"": 0.1}",0.7341,279,
+tree,"{""maxDepth"": 3, ""maxIter"": 40, ""stepSize"": 0.1}",0.7349,317,
+tree,"{""maxDepth"": 5, ""maxIter"": 40, ""stepSize"": 0.1}",0.7341,924,
