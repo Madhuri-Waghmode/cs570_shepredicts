@@ -16,7 +16,39 @@ def feature_effects(lr_model, tree_model, train_df):
          (4 decimals)
     """
 
-    raise NotImplementedError("feature_effects")
+    import numpy as np
+    import pandas as pd
+    import cs570_helpers as h
+    from pyspark.ml.stat import Summarizer
+
+    positions = h.vector_positions(train_df)
+
+    coefficients = lr_model.coefficients.toArray()
+    importances = tree_model.featureImportances.toArray()
+
+    variance = train_df.select(
+        Summarizer.variance(train_df["features"]).alias("variance")
+    ).first()["variance"]
+
+    train_sd = np.sqrt(variance.toArray())
+
+    rows = []
+
+    for position, name in positions:
+        coefficient = coefficients[position]
+        sd = train_sd[position]
+
+        rows.append({
+            "position": position,
+            "name": name,
+            "coefficient": coefficient,
+            "odds_ratio": np.exp(coefficient),
+            "train_sd": sd,
+            "standardized_effect": coefficient * sd,
+            "tree_importance": importances[position]
+        })
+
+    return pd.DataFrame(rows).round(4)
 
 
 def calibration_plot(scored, path):
