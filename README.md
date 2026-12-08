@@ -117,6 +117,40 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parent / "src"))
 ```
 
+## Part 2. Models and Hyperparameters
+
+### Decide 1: Tree Model and Hyperparameter Ranges
+
+We compared logistic regression with Gradient-Boosted Trees (GBT). Logistic regression is a simple model, while GBT can learn more complex patterns in the data.
+
+For logistic regression, we tested `regParam` values of 0.01 and 0.1, and `elasticNetParam` values of 0.0 and 0.5. We kept `maxIter=100` and `tol=1e-6` fixed.
+
+For GBT, we tested 20 and 40 iterations, and maximum depths of 3 and 5. We kept `stepSize=0.1` and `seed=42` fixed. This gave us four logistic regression candidates and four GBT candidates.
+
+### Decide 2: Validation Results
+
+We trained the candidates on 500,477 earlier ratings and evaluated them on 290,793 November ratings. A higher AUC-ROC means the model is better at ranking high ratings above lower ratings.
+
+| Model | Hyperparameters | Validation AUC-ROC | Training time (seconds) | Nonzero logistic coefficients |
+| :--- | :--- | ---: | ---: | ---: |
+| Logistic | `regParam=0.01`, `elasticNetParam=0.0` | 0.7329 | 37 | 53 |
+| Logistic | `regParam=0.01`, `elasticNetParam=0.5` | 0.7349 | 27 | 11 |
+| Logistic | `regParam=0.1`, `elasticNetParam=0.0` | 0.7313 | 20 | 53 |
+| Logistic | `regParam=0.1`, `elasticNetParam=0.5` | **0.7352** | 14 | 2 |
+| GBT | `maxIter=20`, `maxDepth=3`, `stepSize=0.1` | 0.7335 | 175 | — |
+| GBT | `maxIter=20`, `maxDepth=5`, `stepSize=0.1` | 0.7341 | 279 | — |
+| GBT | `maxIter=40`, `maxDepth=3`, `stepSize=0.1` | **0.7349** | 317 | — |
+| GBT | `maxIter=40`, `maxDepth=5`, `stepSize=0.1` | 0.7341 | 924 | — |
+
+### Decide 3: Model Selection
+
+The best logistic regression candidate used `regParam=0.1` and `elasticNetParam=0.5`, with a validation AUC-ROC of 0.7352. The best GBT candidate used 40 iterations, depth 3, and a step size of 0.1, with an AUC-ROC of 0.7349.
+
+We selected logistic regression because it had the highest validation AUC-ROC and uses only two nonzero coefficients. The difference between the models is small, so they performed nearly the same on validation data. We did not use the test data to choose the model.
+
+
+
+
 ## Workflow
 
 Work is tracked in GitHub issues, done on feature branches, and enters `main` only through pull requests approved by a
