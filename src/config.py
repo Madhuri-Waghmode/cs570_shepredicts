@@ -53,8 +53,8 @@ THRESHOLDS = [round(0.10 + 0.05 * i, 2) for i in range(17)]
 
 # Team choice
 
-FP_COST = None
-FN_COST = None
+FP_COST = 2
+FN_COST = 1
 
 # Final model and production
 # Production ratings start here; the trial input uses this timestamp.
