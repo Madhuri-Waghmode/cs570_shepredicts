@@ -138,7 +138,7 @@ def train_candidates(train_df, validation_df):
             flush=True,
         )
 
-    return pd.DataFrame(
+    results_df = pd.DataFrame(
         results,
         columns=[
             "model",
@@ -147,7 +147,9 @@ def train_candidates(train_df, validation_df):
             "training_seconds",
             "nonzero_coefficients",
         ],
-    ), fitted
+    )
+    results_df["nonzero_coefficients"] = results_df["nonzero_coefficients"].astype("Int64")
+    return results_df, fitted
 
 
 def select_models(results, fitted):
@@ -200,8 +202,6 @@ def write_selection(selected, thresholds, vector_inputs, path):
 
     if set(thresholds) != set(MODEL_TYPES):
         raise ValueError("Thresholds must be provided for logistic and tree")
-
-    import config
 
     selection = {
         name: {
