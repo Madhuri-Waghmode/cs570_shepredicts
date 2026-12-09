@@ -1,13 +1,13 @@
 model,hyperparameters,auc_roc,training_seconds,nonzero_coefficients
-logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.01}",0.7329,37,53
-logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.01}",0.7349,27,11
-logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.1}",0.7313,20,53
-logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.1}",0.7352,14,2
-tree,"{""maxDepth"": 3, ""maxIter"": 20, ""stepSize"": 0.1}",0.7335,175,
-tree,"{""maxDepth"": 5, ""maxIter"": 20, ""stepSize"": 0.1}",0.7341,279,
-tree,"{""maxDepth"": 3, ""maxIter"": 40, ""stepSize"": 0.1}",0.7349,317,
-tree,"{""maxDepth"": 5, ""maxIter"": 40, ""stepSize"": 0.1}",0.7341,924,
-tree,"{""maxDepth"": 3, ""maxIter"": 20, ""stepSize"": 0.2}",0.7344,266,
-tree,"{""maxDepth"": 5, ""maxIter"": 20, ""stepSize"": 0.2}",0.7344,448,
-tree,"{""maxDepth"": 3, ""maxIter"": 40, ""stepSize"": 0.2}",0.7344,539,
-tree,"{""maxDepth"": 5, ""maxIter"": 40, ""stepSize"": 0.2}",0.733,784,
+logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.01}",0.7329,22,53
+logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.01}",0.7349,10,11
+logistic,"{""elasticNetParam"": 0.0, ""regParam"": 0.1}",0.7313,8,53
+logistic,"{""elasticNetParam"": 0.5, ""regParam"": 0.1}",0.7352,7,2
+tree,"{""maxDepth"": 3, ""maxIter"": 20, ""stepSize"": 0.1}",0.7336,52,
+tree,"{""maxDepth"": 3, ""maxIter"": 20, ""stepSize"": 0.2}",0.7344,50,
+tree,"{""maxDepth"": 5, ""maxIter"": 20, ""stepSize"": 0.1}",0.7341,73,
+tree,"{""maxDepth"": 5, ""maxIter"": 20, ""stepSize"": 0.2}",0.7344,75,
+tree,"{""maxDepth"": 3, ""maxIter"": 40, ""stepSize"": 0.1}",0.7349,101,
+tree,"{""maxDepth"": 3, ""maxIter"": 40, ""stepSize"": 0.2}",0.7344,101,
+tree,"{""maxDepth"": 5, ""maxIter"": 40, ""stepSize"": 0.1}",0.7341,158,
+tree,"{""maxDepth"": 5, ""maxIter"": 40, ""stepSize"": 0.2}",0.733,159,
