@@ -1,8 +1,8 @@
 """
 metrics.py — Confusion counts, classification metrics, cost, the threshold sweep, and the test comparison of D3.
 
-The functions that raise NotImplementedError are still to be written; keep their names, arguments, and outputs as the
-docstrings state, because train_models.py calls them. Costs come from config.FP_COST and config.FN_COST.
+train_models.py calls these functions; their names, arguments, and outputs are as the docstrings state. Costs come
+from config.FP_COST and config.FN_COST.
 """
 
 
