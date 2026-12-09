@@ -1,8 +1,7 @@
 """
 interpret.py — Feature effects of the two selected models and the calibration plot by history count.
 
-The functions that raise NotImplementedError are still to be written; keep their names, arguments, and outputs as the
-docstrings state, because train_models.py calls them.
+train_models.py calls both functions; their names, arguments, and outputs are as the docstrings state.
 """
 import matplotlib
 
