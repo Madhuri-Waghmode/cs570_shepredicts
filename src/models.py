@@ -1,11 +1,18 @@
 """
 models.py — The candidate models of D3: build, train on the training set, score on the validation set, and select.
 
-add_p_high is complete and shared by every module. The functions that raise NotImplementedError are still to be
-written; keep their names, arguments, and outputs as the docstrings state, because train_models.py, metrics.py,
-interpret.py, and train_final.py call them.
+add_p_high is shared by every module; the remaining functions implement the validation search and final selection.
 """
+import itertools
+import json
+import time
+
+import pandas as pd
+from pyspark.ml.classification import GBTClassifier, LogisticRegression, RandomForestClassifier
+from pyspark.ml.evaluation import BinaryClassificationEvaluator
 from pyspark.ml.functions import vector_to_array
+
+import config
 
 # The two model types compared in D3. selected and selection.json use these keys.
 MODEL_TYPES = ["logistic", "tree"]
@@ -31,7 +38,51 @@ def build_model(model_type, hyperparameters):
     Out: unfitted LogisticRegression, RandomForestClassifier, or GBTClassifier
     """
 
-    raise NotImplementedError("build_model")
+    if model_type == "logistic":
+        fixed = config.LR_FIXED
+        if set(hyperparameters) & set(fixed):
+            raise ValueError("Logistic hyperparameters cannot override config.LR_FIXED")
+        return LogisticRegression(
+            featuresCol="features",
+            labelCol="label",
+            **fixed,
+            **hyperparameters,
+        )
+
+    if model_type == "rf":
+        if "seed" in hyperparameters:
+            raise ValueError("Tree seed is fixed by config.SEED")
+        return RandomForestClassifier(
+            featuresCol="features",
+            labelCol="label",
+            seed=config.SEED,
+            **hyperparameters,
+        )
+
+    if model_type == "gbt":
+        if "seed" in hyperparameters:
+            raise ValueError("Tree seed is fixed by config.SEED")
+        return GBTClassifier(
+            featuresCol="features",
+            labelCol="label",
+            seed=config.SEED,
+            **hyperparameters,
+        )
+
+    raise ValueError(f"Unknown model type: {model_type!r}")
+
+
+def _grid_candidates(grid):
+    """Return each grid combination in config insertion order."""
+
+    if not grid or any(not values for values in grid.values()):
+        raise ValueError("Model hyperparameter grids must contain at least one value per parameter")
+
+    names = list(grid)
+    return [
+        dict(zip(names, values))
+        for values in itertools.product(*(grid[name] for name in names))
+    ]
 
 
 def train_candidates(train_df, validation_df):
@@ -44,7 +95,61 @@ def train_candidates(train_df, validation_df):
          (blank for trees). fitted is a list of the fitted models in the same order as the rows of results.
     """
 
-    raise NotImplementedError("train_candidates")
+    candidates = [
+        ("logistic", "logistic", params)
+        for params in _grid_candidates(config.LR_GRID)
+    ]
+    candidates.extend(
+        ("tree", config.TREE_TYPE, params)
+        for params in _grid_candidates(config.TREE_GRID)
+    )
+
+    evaluator = BinaryClassificationEvaluator(
+        labelCol="label",
+        rawPredictionCol="p_high",
+        metricName="areaUnderROC",
+    )
+    results = []
+    fitted = []
+
+    for selection_key, estimator_type, hyperparameters in candidates:
+        estimator = build_model(estimator_type, hyperparameters)
+        started = time.perf_counter()
+        model = estimator.fit(train_df)
+        training_seconds = round(time.perf_counter() - started)
+
+        validation = add_p_high(model, validation_df)
+        auc_roc = evaluator.evaluate(validation.select("label", "p_high"))
+        nonzero_coefficients = None
+        if selection_key == "logistic":
+            nonzero_coefficients = int((model.coefficients.toArray() != 0).sum())
+
+        results.append({
+            "model": selection_key,
+            "hyperparameters": json.dumps(hyperparameters, sort_keys=True),
+            "auc_roc": round(float(auc_roc), 4),
+            "training_seconds": training_seconds,
+            "nonzero_coefficients": nonzero_coefficients,
+        })
+        fitted.append(model)
+        print(
+            f"{selection_key} {hyperparameters}: AUC-ROC {auc_roc:.4f}, "
+            f"training {training_seconds}s",
+            flush=True,
+        )
+
+    results_df = pd.DataFrame(
+        results,
+        columns=[
+            "model",
+            "hyperparameters",
+            "auc_roc",
+            "training_seconds",
+            "nonzero_coefficients",
+        ],
+    )
+    results_df["nonzero_coefficients"] = results_df["nonzero_coefficients"].astype("Int64")
+    return results_df, fitted
 
 
 def select_models(results, fitted):
@@ -55,7 +160,35 @@ def select_models(results, fitted):
          validation_auc_roc (float), and model (the fitted model), and "final_model" ("logistic" or "tree")
     """
 
-    raise NotImplementedError("select_models")
+    if len(results) != len(fitted):
+        raise ValueError("Each validation result must have exactly one fitted model")
+
+    selected = {}
+    for model_key in MODEL_TYPES:
+        candidates = [
+            index for index, row in enumerate(results.to_dict("records"))
+            if row["model"] == model_key
+        ]
+        if not candidates:
+            raise ValueError(f"No validation candidates found for {model_key!r}")
+
+        best_index = max(
+            candidates,
+            key=lambda index: (float(results.iloc[index]["auc_roc"]), -index),
+        )
+        best = results.iloc[best_index]
+        selected[model_key] = {
+            "type": "logistic" if model_key == "logistic" else config.TREE_TYPE,
+            "hyperparameters": json.loads(best["hyperparameters"]),
+            "validation_auc_roc": float(best["auc_roc"]),
+            "model": fitted[best_index],
+        }
+
+    selected["final_model"] = max(
+        MODEL_TYPES,
+        key=lambda name: (selected[name]["validation_auc_roc"], name == "logistic"),
+    )
+    return selected
 
 
 def write_selection(selected, thresholds, vector_inputs, path):
@@ -67,4 +200,26 @@ def write_selection(selected, thresholds, vector_inputs, path):
     Out: dict, the JSON content that was written
     """
 
-    raise NotImplementedError("write_selection")
+    if set(thresholds) != set(MODEL_TYPES):
+        raise ValueError("Thresholds must be provided for logistic and tree")
+
+    selection = {
+        name: {
+            "type": selected[name]["type"],
+            "hyperparameters": selected[name]["hyperparameters"],
+            "validation_auc_roc": round(selected[name]["validation_auc_roc"], 4),
+            "threshold": float(thresholds[name]),
+        }
+        for name in MODEL_TYPES
+    }
+    selection.update({
+        "final_model": selected["final_model"],
+        "fp_cost": config.FP_COST,
+        "fn_cost": config.FN_COST,
+        "seed": config.SEED,
+        "vector_inputs": list(vector_inputs),
+    })
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(selection, indent=2) + "\n", encoding="utf-8")
+    return selection

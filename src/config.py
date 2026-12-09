@@ -37,10 +37,10 @@ VALIDATION_START = int(datetime(2000, 11, 1, tzinfo=timezone.utc).timestamp())  
 # Models and hyperparameters
 
 LR_FIXED = {"maxIter": 100, "tol": 1e-6}
-LR_GRID = {"regParam": [], "elasticNetParam": []}
+LR_GRID = {"regParam": [0.01, 0.1], "elasticNetParam": [0.0, 0.5]}
 # Tree model
-TREE_TYPE = None
-TREE_GRID = {}
+TREE_TYPE = "gbt"
+TREE_GRID = {"maxIter": [20, 40], "maxDepth": [3, 5], "stepSize": [0.1, 0.2]}
 
 # Feature interpretation
 # Calibration plot: lower edges of the user_count bins; the last bin is open-ended (0, 1-19, 20-49, ..., 500+).
